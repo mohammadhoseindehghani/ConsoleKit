@@ -10,6 +10,7 @@ A colorful C# console toolbox for bootcamp learners. Simple static methods, one 
 - Numbered menus, text selection, multiple selections and validated input
 - Progress bars, three spinner styles, real-work loading, typing effects and file output
 - Plain-text, ASCII and animation settings for simpler terminals
+- UTF-8 Persian input and output (and other Unicode languages)
 
 ## Run the examples
 
@@ -42,6 +43,19 @@ ConsoleKit.PrintArrayInline(new[] { "ali", "sina", "kamran" }); // ["ali", "sina
 ConsoleKit.Table(["Name", "Score"], ["Ali", 18], ["Sara", 20]);
 int choice = ConsoleKit.Menu("What next?", "Practice", "Exit");
 ```
+
+## Persian text
+
+ConsoleKit configures interactive input and output as UTF-8 automatically, so Persian text can be typed, read, and printed without conversion:
+
+```csharp
+ConsoleKit.WriteLine("سلام دنیا");
+string name = ConsoleKit.ReadText("نام شما چیست؟");
+ConsoleKit.WriteLine($"خوش آمدی {name}", ConsoleColor.Green);
+ConsoleKit.Table(["نام", "شهر"], ["محمد", "تهران"], ["سارا", "شیراز"]);
+```
+
+Persian remains at the normal left-side position. `UsePersianConsoleFix` is enabled by default to compensate for consoles such as Visual Studio Debug Console that otherwise reverse letters or sentence order. It handles complete sentences and preserves embedded numbers and English words. If a terminal already handles the direction correctly, set `ConsoleKit.UsePersianConsoleFix = false`. Also enable the Persian keyboard in your operating system.
 
 ## Full documentation
 

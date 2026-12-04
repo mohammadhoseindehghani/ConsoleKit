@@ -17,6 +17,8 @@ public static class ConsoleKit
     public static bool UseUnicode { get; set; } = true;
     public static bool UseEmoji { get; set; } = true;
     public static bool UseAnimations { get; set; } = true;
+    /// <summary>Reverse Persian/Arabic runs for consoles that display their logical order from left to right.</summary>
+    public static bool UsePersianConsoleFix { get; set; } = true;
     public static ConsoleColor AccentColor { get; set; } = ConsoleColor.Cyan;
     public static ConsoleColor MutedColor { get; set; } = ConsoleColor.DarkGray;
     public static SpinnerStyle SpinnerStyle { get; set; } = global::SpinnerStyle.Dots;
@@ -29,8 +31,16 @@ public static class ConsoleKit
 
     static ConsoleKit()
     {
-        // Windows legacy code pages cannot encode rounded corners.
-        if (!Console.IsOutputRedirected) Console.OutputEncoding = new System.Text.UTF8Encoding(false);
+        ConfigureUtf8();
+    }
+
+    /// <summary>Use UTF-8 for interactive input and output, including Persian and other Unicode text.</summary>
+    public static void ConfigureUtf8()
+    {
+        // Do not replace redirected readers/writers (for example StringReader-based tests).
+        // UTF8Encoding(false) also avoids writing a byte-order mark to redirected output.
+        if (!Console.IsInputRedirected) Console.InputEncoding = new UTF8Encoding(false);
+        if (!Console.IsOutputRedirected) Console.OutputEncoding = new UTF8Encoding(false);
     }
 
     public static void Write(object? text, ConsoleColor? foreground = null, ConsoleColor? background = null)
@@ -44,7 +54,8 @@ public static class ConsoleKit
             {
                 if (colored && foreground.HasValue) Console.ForegroundColor = foreground.Value;
                 if (colored && background.HasValue) Console.BackgroundColor = background.Value;
-                Console.Write(text);
+                string value = text?.ToString() ?? "";
+                Console.Write(UsePersianConsoleFix && !Console.IsOutputRedirected ? FixPersianRuns(value) : value);
             }
             finally
             {
@@ -61,6 +72,61 @@ public static class ConsoleKit
     {
         lock (OutputLock) Write($"{text}{Environment.NewLine}", foreground, background);
     }
+
+    /// <summary>Write a Persian or Arabic line without changing its left-side position.</summary>
+    public static void WriteRtlLine(string text, ConsoleColor? foreground = null, ConsoleColor? background = null)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        WriteLine(SingleLine(text), foreground, background);
+    }
+
+    private static string FixPersianRuns(string text)
+    {
+        var result = new StringBuilder(text.Length);
+        int start = 0;
+        for (int index = 0; index <= text.Length; index++)
+        {
+            if (index < text.Length && text[index] is not '\r' and not '\n') continue;
+            result.Append(FixPersianLine(text[start..index]));
+            if (index < text.Length)
+            {
+                result.Append(text[index]);
+                if (text[index] == '\r' && index + 1 < text.Length && text[index + 1] == '\n')
+                    result.Append(text[++index]);
+            }
+            start = index + 1;
+        }
+        return result.ToString();
+    }
+
+    private static string FixPersianLine(string line)
+    {
+        var elements = TextElements(line).ToList();
+        if (!elements.Any(IsPersianElement)) return line;
+
+        // Visual Studio's console applies RTL ordering to the logical string. Reversing the
+        // complete line compensates for that behavior and, unlike reversing individual words,
+        // also retains the sentence order: "ساخت حساب کاربری" stays in that order.
+        elements.Reverse();
+
+        // A whole-line reversal would reverse embedded LTR tokens (123 or ConsoleKit), too.
+        // Reverse those tokens once more so their internal order remains readable.
+        for (int index = 0; index < elements.Count;)
+        {
+            if (!IsLeftToRightElement(elements[index])) { index++; continue; }
+            int end = index + 1;
+            while (end < elements.Count && IsLeftToRightElement(elements[end])) end++;
+            elements.Reverse(index, end - index);
+            index = end;
+        }
+        return string.Concat(elements);
+    }
+
+    private static bool IsPersianElement(string element) => element.EnumerateRunes().Any(rune => rune.Value is
+        >= 0x0600 and <= 0x06ff or >= 0x0750 and <= 0x077f or >= 0x08a0 and <= 0x08ff);
+
+    private static bool IsLeftToRightElement(string element) => element.EnumerateRunes().Any(rune =>
+        Rune.IsLetterOrDigit(rune) && !IsPersianElement(rune.ToString()));
 
     public static void Success(string text) => WriteLine($"{Emoji("check")} {text}", ConsoleColor.Green);
     public static void Error(string text) => WriteLine($"{Emoji("cross")} {text}", ConsoleColor.Red);

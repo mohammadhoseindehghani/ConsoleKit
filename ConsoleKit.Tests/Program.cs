@@ -188,6 +188,35 @@ try
         var lines = output.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
         Assert(lines.Select(ConsoleKit.DisplayWidth).Distinct().Count() == 1, "Emoji and wide text should align with borders");
     });
+    Check("Persian input, output and table alignment", () =>
+    {
+        const string persian = "سلام دنیا";
+        ConsoleKit.WriteLine(persian);
+        Contains(persian);
+        Assert(ConsoleKit.DisplayWidth(persian) == 9, "Persian letters and spaces should each occupy one terminal cell");
+        output.GetStringBuilder().Clear();
+        ConsoleKit.WriteRtlLine(persian);
+        Assert(output.ToString() == persian + Environment.NewLine, "Redirected RTL output must remain clean text without layout controls");
+
+        output.GetStringBuilder().Clear();
+        Console.SetIn(new StringReader("  محمد  \n"));
+        Assert(ConsoleKit.ReadText("نام شما:") == "محمد", "Persian input must be returned unchanged");
+        Contains("نام شما:");
+
+        output.GetStringBuilder().Clear();
+        ConsoleKit.Table(["نام", "شهر"], ["محمد", "تهران"], ["سارا", "شیراز"]);
+        var lines = output.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        Assert(lines.Select(ConsoleKit.DisplayWidth).Distinct().Count() == 1, "Persian table rows must align");
+    });
+    Check("Persian console sentence ordering", () =>
+    {
+        var fix = typeof(ConsoleKit).GetMethod("FixPersianRuns", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
+            ?? throw new Exception("Persian console fix was not found");
+        string Visual(string text) => (string)(fix.Invoke(null, [text]) ?? "");
+        Assert(Visual("ساخت حساب کاربری") == "یربراک باسح تخاس", "The complete Persian sentence must be reversed, including word order");
+        Assert(Visual("نسخه ConsoleKit 123") == "123 ConsoleKit هخسن", "Embedded English words and numbers must retain their internal order");
+        Assert(Visual("English only") == "English only", "Non-Persian text must not change");
+    });
     Check("long cell limits and safe control characters", () =>
     {
         ConsoleKit.MaxColumnWidth = 8;

@@ -5,7 +5,7 @@
 
 // 1. Print text. WriteLine moves to the next line.
 ConsoleKit.Title("My first console app");
-ConsoleKit.WriteLine("Hello!");
+ConsoleKit.WriteLine("ساخت حساب کاربری");
 ConsoleKit.WriteLine("Green text", ConsoleColor.Green);
 ConsoleKit.WriteLine("Yellow background", ConsoleColor.Black, ConsoleColor.Yellow);
 
